@@ -1,7 +1,8 @@
 {
   "projects": {
     "default": "rebekka-rouge",
-    "rebekka1": "rebekka-rouge"
+    "rebekka1": "rebekka-rouge",
+    "rebekka2": "rebekka-rouge"
   },
   "targets": {},
   "etags": {}

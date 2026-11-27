@@ -4,6 +4,9 @@ import { FormsModule } from '@angular/forms'; // <-- Necesario para el binding d
 import { ShopifyCheckoutService, ShippingRate } from '../services/shopify-checkout.service';
 import { MercadoPagoService } from '../services/mercado-pago.service';
 import { ShopService } from '../services/shop.service';
+import { Router, RouterLink } from '@angular/router';
+
+export type CheckoutStep = 'shipping' | 'payment' | 'confirmation';
 
 interface OrderItem {
   name: string;
@@ -16,18 +19,21 @@ interface OrderItem {
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule], // <-- Agregado FormsModule aquí
+  imports: [CommonModule, FormsModule, RouterLink], // <-- Agregado FormsModule aquí
   templateUrl: './checkout.component.html'
 })
 export class CheckoutComponent {
   private shopifyService = inject(ShopifyCheckoutService);
   private mpService = inject(MercadoPagoService);
+  private router = inject(Router);
   public shopService = inject(ShopService);
 
+  // Estado reactivo de los pasos: 'shipping' | 'payment' | 'confirmation'
+  currentStep = signal<CheckoutStep>('shipping');
+  checkoutMessage = signal<string | null>(null);
+  checkoutError = signal<string | null>(null);
 
 
-  // Estado actual de los pasos: 'shipping' | 'payment' | 'confirmation'
-  currentStep: 'shipping' | 'payment' | 'confirmation' = 'payment';
 
   // ID del carrito activo en Shopify (Reemplaza con tu lógica real de obtención de Carrito ID)
   cartId = 'gid://shopify/Cart/YOUR_CART_ID';
@@ -75,16 +81,46 @@ export class CheckoutComponent {
     return this.shopService.cartSubtotal;
   }
 
-  // Obtiene el costo de envío basado en la tarifa seleccionada de Shopify
   get shippingCost(): number {
     const rate = this.selectedRate();
     return rate ? parseFloat(rate.price.amount) : 0;
   }
 
-  // Total final sumando subtotal + envío
   get finalTotal(): number {
     return this.subtotal + this.shippingCost;
   }
+
+  // Ancho de la barra verde del stepper
+  get progressWidthClass(): string {
+    switch (this.currentStep()) {
+      case 'confirmation':
+        return 'w-full';
+      case 'payment':
+        return 'w-2/3';
+      case 'shipping':
+      default:
+        return this.selectedRate() ? 'w-1/2' : 'w-1/3';
+    }
+  }
+
+  // --- NAVEGACIÓN ENTRE PASOS ---
+
+  goToStep(step: CheckoutStep): void {
+    this.checkoutError.set(null);
+    if (step === 'payment' && !this.selectedRate()) {
+      this.checkoutError.set('Primero calcula y selecciona un método de envío.');
+      return;
+    }
+    this.currentStep.set(step);
+  }
+
+  onAddressChange(): void {
+    this.checkoutError.set(null);
+    if (this.currentStep() === 'confirmation') {
+      this.currentStep.set('shipping');
+    }
+  }
+
   // --- MÉTODOS DE SHOPIFY API ---
 
     fetchShopifyShippingRates(): void {
@@ -111,25 +147,42 @@ export class CheckoutComponent {
   }
 
   selectRate(rate: ShippingRate): void {
+    this.checkoutError.set(null);
     this.selectedRate.set(rate);
+    this.currentStep.set('payment');
   }
 
   // --- PROCESAMIENTO DE PAGO CON MERCADO PAGO ---
-    async onPayment(): Promise<void> {
+  async onPayment(): Promise<void> {
+    this.checkoutError.set(null);
+    this.checkoutMessage.set(null);
+
+    if (this.shopService.cartCount === 0) {
+      this.checkoutError.set('Tu carrito está vacío.');
+      return;
+    }
+
+    if (!this.selectedRate()) {
+      this.checkoutError.set('Selecciona o calcula una tarifa de envío antes de pagar.');
+      this.currentStep.set('shipping');
+      return;
+    }
+
     try {
       this.isProcessingPayment.set(true);
+      this.currentStep.set('payment');
 
-      const [month, yearShort] = this.cardForm.expiry.split('/');
-      const fullYear = `20${yearShort}`;
+      const [month = '', yearShort = ''] = this.cardForm.expiry.split('/');
+      const cleanYear = yearShort.trim().length === 2 ? `20${yearShort.trim()}` : yearShort.trim();
 
       const cardToken = await this.mpService.createCardToken({
         cardNumber: this.cardForm.number.replace(/\s+/g, ''),
-        cardholderName: this.cardForm.name,
+        cardholderName: this.cardForm.name.trim(),
         cardExpirationMonth: month.trim(),
-        cardExpirationYear: fullYear.trim(),
-        securityCode: this.cardForm.cvv,
+        cardExpirationYear: cleanYear,
+        securityCode: this.cardForm.cvv.trim(),
         identificationType: this.cardForm.docType,
-        identificationNumber: this.cardForm.docNumber
+        identificationNumber: this.cardForm.docNumber.trim()
       });
 
       const fullAddress = [
@@ -139,33 +192,39 @@ export class CheckoutComponent {
         this.addressForm.state,
         this.addressForm.postalCode,
         this.addressForm.country
-      ].filter(Boolean).join(', ');
+      ]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+        .join(', ');
 
       this.shopService.createOrder({
         customerName: `${this.addressForm.firstName} ${this.addressForm.lastName}`.trim(),
-        email: this.addressForm.email,
-        phone: this.addressForm.phone,
+        email: this.addressForm.email.trim(),
+        phone: this.addressForm.phone.trim(),
         shippingAddress: fullAddress,
         shippingMethod: this.selectedRate()?.title || 'Estándar',
         shippingCost: this.shippingCost,
         paymentTokenId: cardToken.id
       });
 
-      console.log('Token de tarjeta generado con éxito:', cardToken.id);
-
-      alert('¡Pago procesado y token de Mercado Pago obtenido correctamente!');
+      this.currentStep.set('confirmation');
+      this.checkoutMessage.set('¡Pago procesado y orden confirmada correctamente!');
       this.isProcessingPayment.set(false);
-
     } catch (error) {
       console.error('Error al generar el token de Mercado Pago:', error);
-      alert('Ocurrió un error al procesar tu tarjeta. Verifica los datos.');
+      this.checkoutError.set('Ocurrió un error al procesar tu tarjeta. Verifica los datos.');
       this.isProcessingPayment.set(false);
     }
   }
 
   // --- ACCIONES DE USUARIO ---
 
-onCancel(): void {
-    console.log('Checkout cancelado');
+  onCancel(): void {
+    this.checkoutError.set(null);
+    this.checkoutMessage.set(null);
+    this.selectedRate.set(null);
+    this.shippingRates.set([]);
+    this.currentStep.set('shipping');
+    this.router.navigate(['/category-catalog/mujer']);
   }
 }

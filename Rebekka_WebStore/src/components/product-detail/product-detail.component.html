@@ -31,7 +31,7 @@
         <h1 class="text-2xl font-bold text-gray-900 mt-1">{{ product.title }}</h1>
 
         <!-- Rating Estrellas -->
-        <div class="flex items-center text-orange-500 text-xs mt-2 space-x-1">
+        <div class="flex items-center text-red-500 text-xs mt-2 space-x-1">
           @for (star of [1,2,3,4,5]; track star) {
             <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
               <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
@@ -145,7 +145,7 @@
       <div class="pt-4">
         <button
           (click)="addToCart()"
-          class="w-full bg-[#3c434d] hover:bg-[#2d333b] text-white py-3.5 px-6 rounded-lg font-medium flex items-center justify-center space-x-2 transition-colors shadow-sm">
+          class="w-full  bg-[#3c434d] cursor-pointer hover:bg-[#2d333b] text-white py-3.5 px-6 rounded-lg font-medium flex items-center justify-center space-x-2 transition-colors shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
           </svg>
@@ -158,39 +158,59 @@
 
 
   <!-- SECCIÓN PRODUCTOS RELACIONADOS -->
-  <div class="mt-20 border-t border-gray-200 pt-12">
-    <h2 class="text-2xl font-bold text-center text-gray-900 mb-10">Productos Relacionados</h2>
+<div class="mt-12 sm:mt-20 border-t border-gray-200 pt-8 sm:pt-12">
+  <h2 class="text-xl sm:text-2xl font-bold text-center text-gray-900 mb-6 sm:mb-10">
+    Productos Relacionados
+  </h2>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      @for (item of relatedProducts; track item.title) {
-        <div class="flex flex-col">
-          <div class="bg-gray-200 rounded-2xl overflow-hidden aspect-4/5 flex items-center justify-center mb-3 border border-gray-300">
-            <img [src]="item.image" [alt]="item.title" class="w-full h-full object-cover" />
-          </div>
-
-          <h3 class="text-sm font-semibold text-gray-800 mb-1">{{ item.title }}</h3>
-
-          <div class="flex items-center text-orange-500 text-xs mb-1 space-x-0.5">
-            @for (star of [1,2,3,4,5]; track star) {
-              <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-              </svg>
-            }
-            <span class="text-gray-400 text-[10px] ml-1">({{ item.reviewsCount }})</span>
-          </div>
-
-          <span class="text-sm font-bold text-gray-900">${{ item.price.toFixed(2) }}</span>
+  <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
+    @for (item of relatedProducts(); track item.id) {
+      <a [routerLink]="['/product-detail', item.id]" class="group flex flex-col cursor-pointer">
+        <div class="bg-gray-200 rounded-xl sm:rounded-2xl overflow-hidden aspect-4/5 flex items-center justify-center mb-2 sm:mb-3 border border-gray-200">
+          <img
+            [src]="item.image"
+            [alt]="item.title"
+            loading="lazy"
+            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
         </div>
-      }
-    </div>
 
-    <div class="flex justify-center mt-10">
-      <button
-        (click)="viewAllRelated()"
-        class="bg-[#3c434d] hover:bg-[#2d333b] text-white text-md g-text font-medium py-3 px-10 rounded-lg transition-colors shadow-sm">
-        Ver más
-      </button>
-    </div>
+        <h3 class="text-xs sm:text-sm font-semibold text-gray-800 group-hover:text-black mb-1 line-clamp-1">
+          {{ item.title }}
+        </h3>
+
+        <div class="flex items-center text-red-500 text-xs mb-1 space-x-0.5">
+          @for (star of [1,2,3,4,5]; track star) {
+            <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" viewBox="0 0 24 24">
+              <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
+            </svg>
+          }
+          <span class="text-gray-400 text-[10px] ml-1">({{ item.reviewsCount }})</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <span class="text-xs sm:text-sm font-bold text-gray-900">
+            ${{ item.price.toFixed(2) }}
+          </span>
+          @if (item.originalPrice) {
+            <span class="text-[11px] sm:text-xs text-gray-400 line-through">
+              ${{ item.originalPrice.toFixed(2) }}
+            </span>
+          }
+        </div>
+      </a>
+    }
   </div>
+
+  <div class="flex justify-center mt-8 sm:mt-10">
+    <button
+      type="button"
+      (click)="viewAllRelated()"
+      class="bg-[#3c434d] hover:bg-[#2d333b] text-white text-sm sm:text-md g-text font-medium py-2.5 sm:py-3 px-8 sm:px-10 rounded-lg transition-colors shadow-sm cursor-pointer"
+    >
+      Ver más
+    </button>
+  </div>
+</div>
 
 </div>
