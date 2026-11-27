@@ -14,9 +14,9 @@
 
 <!-- BARRA DE NAVEGACIÓN DE SUBCATEGORÍAS -->
   <div class="border-b border-gray-200 bg-white sticky top-0 z-20 shadow-2xs">
-    <div class="max-w-7xl mx-auto px-4 flex items-center justify-center py-4 overflow-x-auto gap-6">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 flex items-center justify-start sm:justify-center py-3.5 sm:py-4 overflow-x-auto no-scrollbar">
 
-      <div #scrollContainer class="flex items-center justify-center space-x-8 sm:space-x-12 whitespace-nowrap min-w-full sm:min-w-0">
+      <div #scrollContainer class="flex items-center justify-start sm:justify-center gap-6 sm:gap-8 md:gap-12 whitespace-nowrap w-max sm:w-auto px-1">
         @for (cat of categories; track cat) {
           <button
             (click)="selectCategory(cat)"
@@ -25,7 +25,7 @@
             [class.!text-md]="selectedSubcategory === cat"
             [class.border-b-2]="selectedSubcategory === cat"
             [class.border-black]="selectedSubcategory === cat"
-            class="text-xs sm:text-sm g-text text-gray-500 hover:text-gray-900 pb-1 transition-all cursor-pointer">
+            class="text-xs sm:text-sm g-text text-gray-500 hover:text-gray-900 pb-1 transition-all cursor-pointer shrink-0">
             {{ cat }}
           </button>
         }
@@ -108,14 +108,14 @@
   </div>
 
 <!-- CUADRÍCULA DE PRODUCTOS -->
-  <div class="max-w-7xl mx-auto px-6 py-10">
-    @if (filteredProducts.length === 0) {
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    @if (paginatedProducts.length === 0) {
       <div class="text-center py-20">
         <p class="text-sm text-gray-400">No hay productos disponibles en esta sección con los filtros seleccionados.</p>
       </div>
     } @else {
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
-        @for (product of filteredProducts; track product.id) {
+      <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+        @for (product of paginatedProducts; track product.id) {
           <div class="flex flex-col group relative">
             <div [routerLink]="['/product-detail', product.id]" class="bg-gray-200 rounded-2xl overflow-hidden aspect-4/5 flex items-center justify-center mb-3 relative drop-shadow-2xl">
               <img [src]="product.image" [alt]="product.title" class="g-text w-full h-full cursor-pointer object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -162,42 +162,40 @@
     }
 
     <!-- PAGINACIÓN INFERIOR -->
-    <div class="flex items-center justify-center space-x-2 mt-16">
-      <button
-        (click)="setPage(currentPage - 1)"
-        [disabled]="currentPage === 1"
-        class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 disabled:opacity-30">
-        &lt;
-      </button>
-
-      @for (page of [1, 2, 3]; track page) {
+    <!-- PAGINACIÓN DINÁMICA -->
+    @if (totalPages > 1) {
+      <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-12 sm:mt-16">
         <button
-          (click)="setPage(page)"
-          [class.bg-orange-500]="currentPage === page"
-          [class.text-white]="currentPage === page"
-          [class.bg-gray-100]="currentPage !== page"
-          class="w-8 h-8 rounded-lg text-xs font-bold transition-colors">
-          {{ page }}
+          type="button"
+          (click)="setPage(currentPage() - 1)"
+          [disabled]="currentPage() === 1"
+          aria-label="Página anterior"
+          class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:pointer-events-none cursor-pointer">
+          &lt;
         </button>
-      }
 
-      <span class="text-gray-400 px-1">...</span>
+        @for (page of pages; track page) {
+          <button
+            type="button"
+            (click)="setPage(page)"
+            [class.bg-orange-500]="currentPage() === page"
+            [class.text-white]="currentPage() === page"
+            [class.bg-gray-100]="currentPage() !== page"
+            class="w-8 h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer">
+            {{ page }}
+          </button>
+        }
 
-      <button
-        (click)="setPage(10)"
-        [class.bg-orange-500]="currentPage === 10"
-        [class.text-white]="currentPage === 10"
-        [class.bg-gray-100]="currentPage !== 10"
-        class="w-8 h-8 rounded-lg text-xs font-bold transition-colors">
-        10
-      </button>
-
-      <button
-        (click)="setPage(currentPage + 1)"
-        class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100">
-        &gt;
-      </button>
-    </div>
+        <button
+          type="button"
+          (click)="setPage(currentPage() + 1)"
+          [disabled]="currentPage() === totalPages"
+          aria-label="Página siguiente"
+          class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:pointer-events-none cursor-pointer">
+          &gt;
+        </button>
+      </div>
+    }
 
   </div>
 

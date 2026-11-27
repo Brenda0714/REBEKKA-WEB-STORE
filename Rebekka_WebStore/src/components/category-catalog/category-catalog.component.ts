@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { ShopService } from '../services/shop.service';
@@ -52,6 +52,7 @@ export class CategoryCatalogComponent implements OnInit {
       if (catParam) {
         this.currentSection = catParam.toLowerCase();
         this.selectedSubcategory = 'Todas'; // Resetea la subcategoría al cambiar de sección principal
+        this.currentPage.set(1);
         this.cdr.detectChanges();
       }
     });
@@ -71,6 +72,7 @@ export class CategoryCatalogComponent implements OnInit {
   onPriceChange(event: any): void {
     const value = event.target.value;
     this.selectedPriceValue = value;
+    this.currentPage.set(1);
     if (!value) {
       this.selectedPriceRange = null;
       return;
@@ -115,7 +117,6 @@ export class CategoryCatalogComponent implements OnInit {
     { id: 11, title: 'Vestido casual estampado', category: 'Vestidos', price: 799.00, originalPrice: 1399.00, rating: 5, reviewsCount: 12, image: 'assets/img/ROPA/MUJER/VESTIDOS/VESTIDO3_1.jpg', color: 'purple', size: 'S', gender: 'mujer', onSale: true },
     { id: 12, title: 'Pantalón tipo cargo moderno', category: 'Pantalones', price: 849.00, rating: 5, reviewsCount: 5, image: 'assets/img/ROPA/MUJER/PANTALONES/PANTALON1_1.jpg', color: 'green', size: 'M', gender: 'mujer', isNew: true },
     { id: 13, title: 'Blusa blanca formal', category: 'Blusas', price: 599.00, rating: 5, reviewsCount: 5, image: 'assets/img/ROPA/MUJER/BLUSAS/BLUSA1_1.jpg', color: 'white', size: 'M', gender: 'mujer', isNew: true },
-
     // Novedades (Productos marcados con isNew)
     { id: 14, title: 'Brand New Trend Outfit', category: 'Lo más nuevo', price: 110.00, rating: 5, reviewsCount: 3, image: 'assets/img/CATEGORIAS/IMG7.png', color: 'blue', size: 'M', isNew: true },
     { id: 15, title: 'New Arrival Sneakers', category: 'Calzado', price: 135.00, rating: 5, reviewsCount: 7, image: 'assets/img/CATEGORIAS/IMG8.png', color: 'black', size: 'L', isNew: true },
@@ -125,7 +126,8 @@ export class CategoryCatalogComponent implements OnInit {
     { id: 17, title: 'Winter Jacket Liquidación', category: 'Chaquetas', price: 99.00, originalPrice: 200.00, rating: 5, reviewsCount: 20, image: 'assets/img/CATEGORIAS/IMG10.png', color: 'green', size: 'XL', onSale: true }
   ];
 
-  currentPage: number = 1;
+  currentPage = signal<number>(1);
+  readonly pageSize: number = 8;
 
   // Gradiente dinámico para el banner según la sección seleccionada
   get bannerGradient(): string {
@@ -168,16 +170,36 @@ export class CategoryCatalogComponent implements OnInit {
     });
   }
 
+  // Total de páginas según los productos filtrados
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredProducts.length / this.pageSize));
+  }
+
+  // Arreglo dinámico de números de página [1, 2, ...]
+  get pages(): number[] {
+    return Array.from({ length: this.totalPages }, (_, i) => i + 1);
+  }
+
+  // Solo los 8 productos correspondientes a la página actual
+  get paginatedProducts(): Product[] {
+    const safePage = Math.min(Math.max(1, this.currentPage()), this.totalPages);
+    const startIndex = (safePage - 1) * this.pageSize;
+    return this.filteredProducts.slice(startIndex, startIndex + this.pageSize);
+  }
+
   selectCategory(cat: string): void {
     this.selectedSubcategory = cat;
+    this.currentPage.set(1);
   }
 
   selectColorFilter(colorName: string): void {
     this.selectedColor = this.selectedColor === colorName ? null : colorName;
+    this.currentPage.set(1);
   }
 
   selectSizeFilter(size: string): void {
     this.selectedSize = this.selectedSize === size ? null : size;
+    this.currentPage.set(1);
   }
 
 clearAllFilters(): void {
@@ -186,10 +208,14 @@ clearAllFilters(): void {
     this.selectedPriceRange = null;
     this.selectedPriceValue = ''; // Resetea el select visualmente
     this.selectedSubcategory = 'Todas';
+    this.currentPage.set(1);
   }
 
 setPage(page: number): void {
-    this.currentPage = page;
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage.set(page);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   // Método para el botón de Favorito
