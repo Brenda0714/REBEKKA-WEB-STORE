@@ -3,6 +3,7 @@ import { Home } from '../components/home/home';
 import { ProductDetailComponent } from '../components/product-detail/product-detail.component';
 import { CheckoutComponent } from '../components/checkout/checkout.component';
 import { CategoryCatalogComponent } from '../components/category-catalog/category-catalog.component';
+import { CartComponent } from '../components/cart/cart.component';
 
 export const routes: Routes = [
   // Ruta directa /home
@@ -10,6 +11,9 @@ export const routes: Routes = [
 
   // Ruta directa /product-detail
   { path: 'product-detail/:id', component: ProductDetailComponent },
+
+  // Página completa del carrito
+  { path: 'cart', component: CartComponent },
 
   // Ruta directa /checkout
   { path: 'checkout', component: CheckoutComponent },

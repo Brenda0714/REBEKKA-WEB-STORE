@@ -1,0 +1,244 @@
+<div class="w-full bg-white min-h-screen g-text text-gray-700">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+
+    <!-- ENCABEZADO -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
+      <div>
+        <nav class="text-xs text-gray-400 mb-2">
+          <a routerLink="/home" class="hover:text-black transition-colors">Inicio</a>
+          <span class="mx-1.5">/</span>
+          <span class="text-gray-700">Carrito</span>
+        </nav>
+        <h1 class="text-2xl sm:text-3xl g-text-extrabold text-gray-900 uppercase tracking-wide flex items-center gap-3">
+          Tu carrito
+          @if (shopService.cartCount > 0) {
+            <span class="text-sm g-text bg-red-200 text-red-800 px-2.5 py-0.5 rounded-full">
+              {{ shopService.cartCount }} {{ shopService.cartCount === 1 ? 'pieza' : 'piezas' }}
+            </span>
+          }
+        </h1>
+      </div>
+
+      <a routerLink="/category-catalog/mujer"
+         class="text-xs font-semibold text-gray-500 hover:text-black transition-colors flex items-center gap-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+        </svg>
+        Seguir comprando
+      </a>
+    </div>
+
+    @if (shopService.cartCount === 0) {
+      <!-- ESTADO VACÍO -->
+      <div class="flex flex-col items-center justify-center text-center py-20 px-6 bg-gray-50 rounded-3xl border border-gray-100">
+        <div class="w-20 h-20 rounded-full bg-white shadow-md flex items-center justify-center mb-5">
+          <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+          </svg>
+        </div>
+        <h2 class="text-lg g-text-bold text-gray-900">Tu carrito está vacío</h2>
+        <p class="text-sm text-gray-500 mt-1 max-w-sm">
+          Agrega tus prendas favoritas y aquí verás el resumen de tu compra.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3 mt-6">
+          <a routerLink="/category-catalog/novedades"
+             class="bg-black text-white px-6 py-3 rounded-xl text-xs font-extrabold uppercase tracking-widest hover:-translate-y-0.5 transition-transform shadow-md">
+            Ver novedades
+          </a>
+          @if (shopService.wishlistCount > 0) {
+            <button type="button" (click)="shopService.toggleWishlistDrawer()"
+                    class="bg-white border border-gray-200 text-gray-800 px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-gray-100 transition-colors cursor-pointer">
+              Ver mi wishlist ({{ shopService.wishlistCount }})
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 items-start">
+
+        <!-- LISTA DE PRODUCTOS -->
+        <section class="lg:col-span-2">
+
+          <!-- Barra de envío gratis -->
+          @if (shopService.FREE_SHIPPING_MIN > 0) {
+            <div class="mb-5 p-4 rounded-2xl bg-red-50 border border-red-100">
+              @if (shopService.amountForFreeShipping > 0) {
+                <p class="text-xs text-gray-700">
+                  Te faltan <span class="g-text-bold text-red-700">${{ shopService.amountForFreeShipping.toFixed(2) }}</span>
+                  para obtener <span class="g-text-bold">envío gratis</span>.
+                </p>
+              } @else {
+                <p class="text-xs g-text-bold text-green-700">¡Tu pedido tiene envío gratis! 🎉</p>
+              }
+              <div class="mt-2.5 h-1.5 w-full bg-white rounded-full overflow-hidden">
+                <div class="h-full bg-red-500 rounded-full transition-all duration-500"
+                     [style.width.%]="freeShippingProgress"></div>
+              </div>
+            </div>
+          }
+
+          <!-- Encabezados de tabla (solo escritorio) -->
+          <div class="hidden md:grid grid-cols-12 gap-4 px-4 pb-3 border-b border-gray-200 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+            <span class="col-span-6">Producto</span>
+            <span class="col-span-2 text-center">Precio</span>
+            <span class="col-span-2 text-center">Cantidad</span>
+            <span class="col-span-2 text-right">Total</span>
+          </div>
+
+          <ul class="divide-y divide-gray-100">
+            @for (item of shopService.cartItems; track shopService.cartKey(item)) {
+              <li class="py-5 md:px-4 grid grid-cols-12 gap-4 items-center">
+
+                <!-- Producto -->
+                <div class="col-span-12 md:col-span-6 flex gap-4">
+                  <button type="button" (click)="shopService.goToProductDetail(item.id)"
+                          class="w-24 h-28 sm:w-28 sm:h-32 bg-gray-200 rounded-2xl overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition-opacity">
+                    <img [src]="item.image" [alt]="item.title" class="w-full h-full object-cover">
+                  </button>
+
+                  <div class="flex-1 min-w-0 flex flex-col">
+                    <h3 (click)="shopService.goToProductDetail(item.id)"
+                        class="text-sm g-text-bold text-gray-900 line-clamp-2 cursor-pointer hover:underline">
+                      {{ item.title }}
+                    </h3>
+
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-gray-500">
+                      @if (item.size) {
+                        <span>Talla: <span class="text-gray-800 font-semibold">{{ item.size }}</span></span>
+                      }
+                      @if (item.color) {
+                        <span>Color: <span class="text-gray-800 font-semibold">{{ colorLabel(item.color) }}</span></span>
+                      }
+                    </div>
+
+                    <!-- Precio en móvil -->
+                    <div class="md:hidden flex items-center gap-2 mt-2">
+                      <span class="text-sm g-text-bold text-gray-900">${{ item.price.toFixed(2) }}</span>
+                      @if (item.originalPrice && item.originalPrice > item.price) {
+                        <span class="text-xs text-gray-400 line-through">${{ item.originalPrice.toFixed(2) }}</span>
+                      }
+                    </div>
+
+                    <div class="flex items-center gap-4 mt-auto pt-3">
+                      <button type="button" (click)="shopService.moveToWishlist(item)"
+                              class="text-xs text-gray-500 hover:text-red-500 transition-colors cursor-pointer flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                        </svg>
+                        Guardar para después
+                      </button>
+                      <button type="button" (click)="shopService.removeFromCart(item)"
+                              class="text-xs text-gray-400 hover:text-red-500 transition-colors cursor-pointer">
+                        Quitar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Precio unitario (escritorio) -->
+                <div class="hidden md:flex col-span-2 flex-col items-center">
+                  <span class="text-sm font-semibold text-gray-900">${{ item.price.toFixed(2) }}</span>
+                  @if (item.originalPrice && item.originalPrice > item.price) {
+                    <span class="text-xs text-gray-400 line-through">${{ item.originalPrice.toFixed(2) }}</span>
+                  }
+                </div>
+
+                <!-- Cantidad -->
+                <div class="col-span-6 md:col-span-2 flex md:justify-center">
+                  <div class="flex items-center bg-white border border-gray-200 rounded-xl">
+                    <button type="button" (click)="shopService.decreaseQuantity(item)"
+                            [attr.aria-label]="'Quitar una pieza de ' + item.title"
+                            class="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-black font-bold cursor-pointer">−</button>
+                    <span class="w-8 text-center text-sm font-semibold text-gray-900">{{ item.quantity || 1 }}</span>
+                    <button type="button" (click)="shopService.increaseQuantity(item)"
+                            [disabled]="item.stock !== undefined && (item.quantity || 1) >= item.stock"
+                            [attr.aria-label]="'Agregar una pieza de ' + item.title"
+                            class="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-black font-bold cursor-pointer disabled:opacity-30 disabled:pointer-events-none">+</button>
+                  </div>
+                </div>
+
+                <!-- Total de la línea -->
+                <div class="col-span-6 md:col-span-2 text-right">
+                  <span class="text-base g-text-bold text-gray-900">${{ lineTotal(item).toFixed(2) }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <div class="flex justify-end pt-4 border-t border-gray-100">
+            <button type="button" (click)="shopService.clearCart()"
+                    class="text-xs text-gray-400 hover:text-red-500 transition-colors cursor-pointer">
+              Vaciar carrito
+            </button>
+          </div>
+        </section>
+
+        <!-- RESUMEN DEL PEDIDO -->
+        <aside class="lg:sticky lg:top-6 bg-gray-50 border border-gray-100 rounded-3xl p-6 shadow-sm">
+          <h2 class="text-base g-text-bold text-gray-900 uppercase tracking-wider mb-5">Resumen del pedido</h2>
+
+          <div class="space-y-3 text-sm">
+            <div class="flex justify-between text-gray-600">
+              <span>Subtotal ({{ shopService.cartCount }} {{ shopService.cartCount === 1 ? 'pieza' : 'piezas' }})</span>
+              <span class="font-semibold text-gray-900">${{ shopService.cartSubtotal.toFixed(2) }}</span>
+            </div>
+
+            @if (shopService.cartSavings > 0) {
+              <div class="flex justify-between text-green-700">
+                <span>Tu ahorro</span>
+                <span class="font-semibold">−${{ shopService.cartSavings.toFixed(2) }}</span>
+              </div>
+            }
+
+            <div class="flex justify-between text-gray-600">
+              <span>Envío</span>
+              @if (shopService.FREE_SHIPPING_MIN > 0 && shopService.amountForFreeShipping === 0) {
+                <span class="font-semibold text-green-600">Gratis</span>
+              } @else {
+                <span class="text-xs text-gray-500">Se calcula en el checkout</span>
+              }
+            </div>
+
+            <div class="flex justify-between items-end pt-4 mt-2 border-t border-gray-200">
+              <span class="text-sm g-text-bold text-gray-900 uppercase">Total estimado</span>
+              <span class="text-2xl g-text-extrabold text-gray-900">${{ shopService.cartSubtotal.toFixed(2) }}</span>
+            </div>
+            <p class="text-[11px] text-gray-400 text-right">Precios en MXN con IVA incluido</p>
+          </div>
+
+          <button type="button" (click)="goToCheckout()"
+                  class="mt-6 w-full bg-black text-white py-4 rounded-xl text-xs font-extrabold uppercase tracking-widest transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shadow-md hover:shadow-lg flex items-center justify-center gap-2 group">
+            <span>Proceder al pago</span>
+            <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+            </svg>
+          </button>
+
+          <!-- Confianza -->
+          <ul class="mt-6 space-y-3 text-xs text-gray-500">
+            <li class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+              </svg>
+              Pago seguro con Mercado Pago
+            </li>
+            <li class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+              </svg>
+              Tarjeta, OXXO o transferencia SPEI
+            </li>
+            <li class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10m10 0H3m10 0h2m4 0h2v-5l-3-4h-3v9m-6 0a2 2 0 11-4 0m4 0a2 2 0 10-4 0m14 0a2 2 0 11-4 0m4 0a2 2 0 10-4 0"/>
+              </svg>
+              Envío a todo México con rastreo
+            </li>
+          </ul>
+        </aside>
+
+      </div>
+    }
+  </div>
+</div>

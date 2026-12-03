@@ -190,7 +190,7 @@
           <div class="p-6 border-t border-gray-200 bg-gray-50">
             <button
               (click)="shopService.toggleWishlistDrawer()"
-              class="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer">
+              class="w-full bg-gray-200 g-text hover:bg-gray-300 text-gray-800 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer">
               Seguir comprando
             </button>
           </div>
@@ -237,7 +237,7 @@
               <p class="text-xs text-gray-400 g-text">Agrega prendas desde el catálogo para comenzar tu compra.</p>
             </div>
           } @else {
-            @for (product of shopService.cartItems; track product.id) {
+            @for (product of shopService.cartItems; track shopService.cartKey(product)) {
               <div class="flex items-center g-text gap-4 p-3 bg-gray-50 rounded-2xl border border-gray-100 relative group">
 
                 <!-- Imagen (Clic para ver detalle) -->
@@ -254,6 +254,13 @@
                     class="text-xs font-bold text-gray-800 truncate cursor-pointer hover:underline">
                     {{ product.title }}
                   </h3>
+                  @if (product.size || product.color) {
+                    <p class="text-[11px] text-gray-500 mt-0.5">
+                      @if (product.size) { Talla {{ product.size }} }
+                      @if (product.size && product.color) { · }
+                      @if (product.color) { {{ product.color }} }
+                    </p>
+                  }
                   <p class="text-sm font-bold text-gray-900 mt-1">${{ product.price.toFixed(2) }}</p>
 
                   <!-- Controladores de Cantidad -->
@@ -297,6 +304,13 @@
               <span>Total</span>
               <span class="text-base">${{ shopService.cartSubtotal.toFixed(2) }}</span>
             </div>
+
+            <!-- Ver carrito completo -->
+            <button
+              (click)="shopService.goToCartPage()"
+              class="w-full bg-white border border-gray-300 text-gray-800 py-3 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-gray-100 transition-colors cursor-pointer">
+              Ver carrito completo
+            </button>
 
             <!-- Botón de Proceder al Pago -->
             <button

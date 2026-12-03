@@ -70,6 +70,11 @@ export class ShopService {
   private readonly SESSION_KEY = 'rebekka_session_v1';
   private readonly PRODUCTS_KEY = 'rebekka_products_v2';
   private readonly ORDERS_KEY = 'rebekka_orders_v1';
+  private readonly CART_KEY = 'rebekka_cart_v1';
+  private readonly WISHLIST_KEY = 'rebekka_wishlist_v1';
+
+  // Monto para envío gratis (ajústalo o ponlo en 0 si no aplica)
+  readonly FREE_SHIPPING_MIN = 999;
 
   // Inventario inicial de ejemplo (se guarda en localStorage si se modifica)
   private initialProducts: Product[] = [
@@ -136,8 +141,8 @@ export class ShopService {
   orders = signal<OrderRecord[]>(this.loadOrders());
 
   // Usamos Signals de Angular para reactividad moderna (también puedes usar BehaviorSubjects)
-  private wishlist = signal<Product[]>([]);
-  private cart = signal<Product[]>([]);
+  private wishlist = signal<Product[]>(this.loadList(this.WISHLIST_KEY));
+  private cart = signal<Product[]>(this.loadList(this.CART_KEY));
 
   // Control del panel lateral de Wishlist
   isWishlistOpen = signal<boolean>(false);
@@ -166,6 +171,22 @@ export class ShopService {
   // Cálculo automático del Subtotal / Total del Carrito
   get cartSubtotal() {
     return this.cart().reduce((acc, item) => acc + (item.price * (item.quantity || 1)), 0);
+  }
+  // Lo que se ahorra la clienta en productos rebajados
+  get cartSavings() {
+    return this.cart().reduce((acc, item) =>
+      acc + (item.originalPrice && item.originalPrice > item.price
+        ? (item.originalPrice - item.price) * (item.quantity || 1)
+        : 0), 0);
+  }
+  // Cuánto falta para el envío gratis (0 = ya lo alcanzó)
+  get amountForFreeShipping() {
+    return Math.max(0, this.FREE_SHIPPING_MIN - this.cartSubtotal);
+  }
+
+  // Identificador único de una línea del carrito: producto + talla + color
+  cartKey(item: Pick<Product, 'id' | 'size' | 'color'>): string {
+    return `${item.id}-${item.size ?? ''}-${item.color ?? ''}`;
   }
   //TODO : GETTERS ///////////////////////////////////////////////////////////////////////////////////////////
 
@@ -205,6 +226,26 @@ export class ShopService {
     try { return JSON.parse(saved); } catch { return null; }
   }
 
+
+  private loadList(key: string): Product[] {
+    try {
+      const saved = localStorage.getItem(key);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // Todo cambio al carrito / wishlist pasa por aquí para quedar guardado
+  private setCart(list: Product[]): void {
+    this.cart.set(list);
+    try { localStorage.setItem(this.CART_KEY, JSON.stringify(list)); } catch { /* sin espacio */ }
+  }
+
+  private setWishlist(list: Product[]): void {
+    this.wishlist.set(list);
+    try { localStorage.setItem(this.WISHLIST_KEY, JSON.stringify(list)); } catch { /* sin espacio */ }
+  }
 
   private loadOrders(): OrderRecord[] {
     const saved = localStorage.getItem(this.ORDERS_KEY);
@@ -269,7 +310,7 @@ export class ShopService {
     };
 
     this.saveOrders([newOrder, ...this.orders()]);
-    this.cart.set([]);
+    this.setCart([]);
     this.showToast(`Pedido ${newOrder.id} registrado con éxito 🎉`);
     return newOrder;
   }
@@ -370,8 +411,8 @@ export class ShopService {
     if (!this.isAdmin()) return;
     const list = this.products().filter(p => p.id !== productId);
     this.saveProducts(list);
-    this.wishlist.set(this.wishlist().filter(p => p.id !== productId));
-    this.cart.set(this.cart().filter(p => p.id !== productId));
+    this.setWishlist(this.wishlist().filter(p => p.id !== productId));
+    this.setCart(this.cart().filter(p => p.id !== productId));
     this.showToast('Prenda eliminada del inventario 🗑️');
   }
   //TODO : CRUD DE INVENTARIO (SOLO ADMIN) ///////////////////////////////////////////////////////////////////////////////////////////
@@ -410,12 +451,14 @@ export class ShopService {
 // --- Wishlist con animación de rebote temporal ---
   toggleWishlist(product: Product): void {
     const current = this.wishlist();
-    const index = current.findIndex(item => item.id === product.id);
-    if (index > -1) {
-      this.wishlist.set(current.filter(item => item.id !== product.id));
+    const exists = current.some(item => item.id === product.id);
+    if (exists) {
+      this.setWishlist(current.filter(item => item.id !== product.id));
       this.showToast('Eliminado de tu wishlist');
     } else {
-      this.wishlist.set([...current, product]);
+      // Se guarda sin cantidad para que no arrastre datos del carrito
+      const { quantity, ...clean } = product;
+      this.setWishlist([...current, clean as Product]);
       this.showToast('¡Añadido a tu wishlist! ❤️');
       this.triggerWishlistBounce();
     }
@@ -432,51 +475,81 @@ export class ShopService {
   }
 
   // --- Carrito con animación de rebote temporal ---
-  addToCart(product: Product): void {
+  // Respeta la cantidad elegida (ej. 3 piezas desde el detalle)
+  // y separa líneas por talla y color.
+  addToCart(product: Product, showToast = true): void {
+    const qtyToAdd = Math.max(1, product.quantity || 1);
+    const key = this.cartKey(product);
     const current = this.cart();
-    const existingIndex = current.findIndex(item => item.id === product.id);
-    if (existingIndex > -1) {
-      const updated = [...current];
-      updated[existingIndex] = {
-        ...updated[existingIndex],
-        quantity: (updated[existingIndex].quantity || 1) + 1
-      };
-      this.cart.set(updated);
+    const existing = current.find(item => this.cartKey(item) === key);
+
+    if (existing) {
+      this.setCart(current.map(item =>
+        this.cartKey(item) === key
+          ? { ...item, quantity: (item.quantity || 1) + qtyToAdd }
+          : item
+      ));
     } else {
-      this.cart.set([...current, { ...product, quantity: 1 }]);
+      this.setCart([...current, { ...product, quantity: qtyToAdd }]);
     }
-    this.showToast('¡Producto añadido al carrito! 🛒');
+    if (showToast) this.showToast('¡Producto añadido al carrito! 🛒');
     this.triggerCartBounce();
   }
 
-
-
-// Incrementar cantidad de un producto en el carrito
+  // Incrementar cantidad de una línea del carrito
   increaseQuantity(product: Product): void {
-    this.cart.set(this.cart().map(item =>
-      item.id === product.id ? { ...item, quantity: (item.quantity || 1) + 1 } : item
+    const key = this.cartKey(product);
+    this.setCart(this.cart().map(item =>
+      this.cartKey(item) === key ? { ...item, quantity: (item.quantity || 1) + 1 } : item
     ));
     this.triggerCartBounce();
   }
 
-  // Decrementar cantidad o eliminar si llega a 1
+  // Decrementar cantidad o eliminar si llega a 0
   decreaseQuantity(product: Product): void {
-    this.cart.set(
+    const key = this.cartKey(product);
+    this.setCart(
       this.cart()
-        .map(item => item.id === product.id ? { ...item, quantity: (item.quantity || 1) - 1 } : item)
+        .map(item => this.cartKey(item) === key ? { ...item, quantity: (item.quantity || 1) - 1 } : item)
         .filter(item => (item.quantity || 0) > 0)
     );
   }
 
   removeFromCart(product: Product): void {
-    this.cart.set(this.cart().filter(item => item.id !== product.id));
+    const key = this.cartKey(product);
+    this.setCart(this.cart().filter(item => this.cartKey(item) !== key));
     this.showToast('Producto eliminado del carrito');
   }
 
+  clearCart(): void {
+    this.setCart([]);
+    this.showToast('Carrito vaciado');
+  }
+
   moveToCart(product: Product): void {
-    this.addToCart(product);
+    this.addToCart({ ...product, quantity: 1 });
     this.toggleWishlist(product);
   }
+
+  // Del carrito a favoritos ("Guardar para después")
+  moveToWishlist(product: Product): void {
+    const key = this.cartKey(product);
+    this.setCart(this.cart().filter(item => this.cartKey(item) !== key));
+    if (!this.isFavorite(product.id)) {
+      const { quantity, ...clean } = product;
+      this.setWishlist([...this.wishlist(), clean as Product]);
+      this.triggerWishlistBounce();
+    }
+    this.showToast('Guardado en tu wishlist ❤️');
+  }
+
+  // Ir a la página completa del carrito
+  goToCartPage(): void {
+    this.isCartOpen.set(false);
+    this.isWishlistOpen.set(false);
+    this.router.navigate(['/cart']);
+  }
+
   private triggerCartBounce(): void {
     this.cartBounce.set(true);
     setTimeout(() => this.cartBounce.set(false), 600);
